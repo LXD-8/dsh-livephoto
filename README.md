@@ -37,8 +37,16 @@ One sidebar entry, one page:
 
 1. **Read the note** — a share link is followed to the note URL (it carries the `xsec_token` the page needs), then
    the page is read with a mobile user agent and `window.__INITIAL_STATE__` is parsed.
-2. **Download every item** — each image from its `H5_DTL` URL, a note-level video as MP4, and for Live Photo images
+2. **Download every item** — each image at its original size, a note-level video as MP4, and for Live Photo images
    the short mute H.264 clip. Files land in `~/Downloads/小红书/<noteId>/` with a `manifest.json`.
+
+### Original size, not the 1080px preview
+
+The note payload lists two URLs per image. `H5_DTL` carries a `!rnh5jpg` style and is always re-encoded to 1080px
+wide, while `H5_PRV` points at the stored upload: dropping its `?imageView2…` query returns the untouched file, which
+on the same note is 2146–2592px wide. Downloads use that original first and fall back to the 1080px rendition only
+when the CDN refuses it (non-image response, blocked style, or a note without `H5_PRV`). Previews in the panel keep
+using the light rendition so the tiles stay fast.
 3. **Build the Live Photo pair** — see below. Pairs are written as `IMG_000n.JPG` + `IMG_000n.MOV`.
 
 ## What the pair builder does

@@ -4,8 +4,9 @@
  * Two network steps mirror what the phone app does: follow a share link to the
  * note URL (it carries the `xsec_token` the page needs), then read the note
  * page with a mobile user agent and take the `window.__INITIAL_STATE__` payload.
- * Images come from the `H5_DTL` entry of each `infoList`; a Live Photo image also
- * carries a short mute H.264 clip under `stream.h264`.
+ * Every image keeps two URLs: the untouched upload stored behind `H5_PRV` (the
+ * default) and the `H5_DTL` web rendition, which the CDN shrinks to 1080px wide.
+ * A Live Photo image also carries a short mute H.264 clip under `stream.h264`.
  */
 import { createWriteStream } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
@@ -58,9 +59,29 @@ export async function resolveNoteUrl(input) {
   return url
 }
 
-function pickImageUrl(image) {
-  const detail = (image.infoList || []).find((entry) => entry.imageScene === 'H5_DTL')
-  return detail?.url || image.url || ''
+/** Drop the `!style` / `?imageView2…` rendering suffix so the CDN serves the stored file. */
+function stripRendition(url) {
+  return String(url || '').split('?')[0].replace(/![^/]+$/, '')
+}
+
+/**
+ * Split one image into the untouched upload and its web renditions.
+ *
+ * `H5_PRV` points at the stored file (its `?imageView2…` query is what the
+ * preview uses, so dropping the query yields the original bytes), while
+ * `H5_DTL` is a re-encode capped at 1080px wide. Not every note carries
+ * `H5_PRV`, so the 1080px rendition always stays available as a fallback.
+ */
+function pickImageUrls(image) {
+  const list = Array.isArray(image.infoList) ? image.infoList : []
+  const preview = list.find((entry) => entry.imageScene === 'H5_PRV')?.url || ''
+  const detail = list.find((entry) => entry.imageScene === 'H5_DTL')?.url || ''
+  const original = stripRendition(preview)
+  const renditions = []
+  for (const candidate of [detail, image.url]) {
+    if (candidate && candidate !== original && !renditions.includes(candidate)) renditions.push(candidate)
+  }
+  return { original, renditions }
 }
 
 function pickLiveVideo(image) {
@@ -98,13 +119,16 @@ export async function fetchNote(input) {
   const items = []
   const images = Array.isArray(note.imageList) ? note.imageList : []
   images.forEach((image, index) => {
-    const imageUrl = pickImageUrl(image)
+    const { original, renditions } = pickImageUrls(image)
+    const imageUrl = renditions[0] || original
     if (imageUrl === '') return
     const live = image.livePhoto === true ? pickLiveVideo(image) : null
     items.push({
       index: index + 1,
       kind: live ? 'live' : 'image',
       imageUrl,
+      originalUrl: original === imageUrl ? '' : original,
+      imageFallbacks: renditions.slice(1),
       videoUrl: live?.masterUrl || '',
       width: image.width || live?.width || 0,
       height: image.height || live?.height || 0,
@@ -187,6 +211,28 @@ async function downloadTo(url, target) {
 }
 
 /**
+ * Save the first URL that really returns an image, so a blocked original falls
+ * back to the 1080px rendition instead of writing an HTML error page to disk.
+ */
+async function downloadImage(urls, target) {
+  let lastError
+  for (const url of urls) {
+    try {
+      const response = await get(url)
+      const type = (response.headers.get('content-type') || '').toLowerCase()
+      if (!type.startsWith('image/')) throw new NoteError(`unexpected content type: ${type || 'none'}`)
+      const buffer = Buffer.from(await response.arrayBuffer())
+      if (buffer.length < 1024) throw new NoteError('image response too small')
+      await writeFile(target, buffer)
+      return { url, bytes: buffer.length }
+    } catch (error) {
+      lastError = error
+    }
+  }
+  throw lastError instanceof Error ? lastError : new NoteError('图片没有可用的下载地址')
+}
+
+/**
  * Download every item of a note.
  *
  * `buildPair` receives (stillFile, videoFile, targetDirectory, name) and returns
@@ -203,11 +249,14 @@ export async function downloadItem(item, outDir, options = {}) {
     return { index: item.index, kind: 'video', files: [file], imported: false, error: '' }
   }
 
-  const imageExt = extensionOf(item.imageUrl, 'jpg').replace('jpeg', 'jpg')
+  const urls = [item.originalUrl, item.imageUrl, ...(Array.isArray(item.imageFallbacks) ? item.imageFallbacks : [])]
+    .filter((url) => typeof url === 'string' && url !== '')
+  if (urls.length === 0) throw new NoteError('图片没有可用的下载地址')
+  const imageExt = extensionOf(urls[0], 'jpg').replace('jpeg', 'jpg')
   const imageFile = join(outDir, `${name}.${imageExt}`)
-  await downloadTo(item.imageUrl, imageFile)
+  const image = await downloadImage(urls, imageFile)
   if (item.kind !== 'live' || !item.videoUrl) {
-    return { index: item.index, kind: 'image', files: [imageFile], imported: false, error: '' }
+    return { index: item.index, kind: 'image', files: [imageFile], bytes: image.bytes, source: image.url, imported: false, error: '' }
   }
 
   const videoFile = join(outDir, `${name}.source.mp4`)
@@ -226,6 +275,8 @@ export async function downloadItem(item, outDir, options = {}) {
       index: item.index,
       kind: 'live',
       files: [pair.photo, pair.video],
+      bytes: image.bytes,
+      source: image.url,
       identifier: pair.identifier || '',
       imported: pair.imported === true,
       error: pair.error || '',

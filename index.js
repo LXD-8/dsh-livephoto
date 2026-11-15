@@ -379,8 +379,9 @@ export function apply(ctx, config = {}) {
       'Use this whenever the user sends a Xiaohongshu (小红书) link — or share text containing one — and asks to download its images or videos; do not fetch the note by hand.',
       'Read the note from the link and download everything in it.',
       '`note` returns the title, body and the ordered images without writing files.',
-      '`download` saves every image plus, for Live Photo images, a JPEG + MOV pair that iOS accepts as a real 实况照片;',
-      'a note-level video is saved as MP4. Files go to ~/Downloads/小红书/<noteId>/ with a manifest.json.',
+      '`download` saves every image at the note\'s original resolution when the CDN exposes it, falling back to the 1080px web rendition;',
+      'Live Photo images also get a JPEG + MOV pair that iOS accepts as a real 实况照片, and a note-level video is saved as MP4.',
+      'Files go to ~/Downloads/小红书/<noteId>/ with a manifest.json.',
       'Set `import` to add each Live Photo pair to Photos as one paired asset, which is how iCloud delivers it to an iPhone as 实况.',
     ].join(' '),
     parameters: {
@@ -615,8 +616,16 @@ export function apply(ctx, config = {}) {
         if (kind !== 'image' && !safeHost(item.videoUrl)) return sendJson(res, 403, { error: 'video host not allowed' })
         const safeTitle = String(body.safeTitle || noteId).replace(/[\\/:*?"<>|]/g, '_').slice(0, 40)
         const importFlag = body.import !== false
+        const allowed = (value) => (typeof value === 'string' && safeHost(value) ? value : '')
         const result = await downloadItem(
-          { index: Number(item.index) || 1, kind, imageUrl: item.imageUrl || '', videoUrl: item.videoUrl || '' },
+          {
+            index: Number(item.index) || 1,
+            kind,
+            imageUrl: item.imageUrl || '',
+            originalUrl: allowed(item.originalUrl),
+            imageFallbacks: (Array.isArray(item.imageFallbacks) ? item.imageFallbacks : []).map(allowed).filter(Boolean),
+            videoUrl: item.videoUrl || '',
+          },
           join(defaultDownloadRoot(), noteId),
           {
             ...(body.name ? { name: String(body.name) } : { safeTitle }),
