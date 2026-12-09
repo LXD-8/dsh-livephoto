@@ -553,7 +553,10 @@ async function fetchWithRetry(url, { tries = 3, timeout = 15 * 60_000, job = nul
           accept: 'image/avif,image/webp,image/jpeg,video/mp4,video/*,*/*;q=0.8',
         },
       })
-      if (response.status === 461 || response.status === 471 || response.status === 403 || response.status === 429) {
+      if (response.status === 461 || response.status === 471 || response.status === 429) {
+        // Throttling statuses are worth a long pause. A 403 here is usually the
+        // CDN refusing a stripped original style, so fall through quickly to the
+        // rendition instead of paying a minute of cooldown per candidate.
         last = new Error(`HTTP ${response.status}`)
         try { await response.body?.cancel() } catch {}
         if (i < tries && !(await sleepOrCancel(60_000, job))) throw new CanceledError('已停止')

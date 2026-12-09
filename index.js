@@ -480,7 +480,9 @@ export function apply(ctx, config = {}) {
           message: `「${note.title || note.noteId}」共 ${note.items.length} 项，其中 ${note.liveCount} 张实况图。加 action=download 下载。`,
         }
       }
-      const wanted = typeof args.output_dir === 'string' && args.output_dir.trim() !== '' ? args.output_dir.trim() : ''
+      const wanted = expandHome(
+        typeof args.output_dir === 'string' && args.output_dir.trim() !== '' ? args.output_dir.trim() : '',
+      )
       const cwd = await ctx.workingDirectory.ensure(exec.agent, exec.signal)
       const outputDir = wanted === ''
         ? join(defaultDownloadRoot(), note.noteId)
@@ -684,7 +686,7 @@ export function apply(ctx, config = {}) {
       }
 
       if (args.action === 'download') {
-        let outputDir = typeof args.output_dir === 'string' ? args.output_dir.trim() : ''
+        let outputDir = expandHome(typeof args.output_dir === 'string' ? args.output_dir.trim() : '')
         if (outputDir !== '' && !isAbsolute(outputDir)) {
           const cwd = exec.agent === undefined ? process.cwd() : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
           outputDir = resolve(cwd, outputDir)
@@ -900,6 +902,7 @@ export function apply(ctx, config = {}) {
           title: note.title,
           desc: note.desc,
           author: note.author,
+          noteUrl: note.noteUrl,
           liveCount: note.liveCount,
           items: note.items,
         })

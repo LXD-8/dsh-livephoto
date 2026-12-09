@@ -20,6 +20,20 @@ const MOBILE_UA =
   '(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
 const REFERER = 'https://www.xiaohongshu.com/'
 
+// The same media-host allowlist the Web item route enforces. The `xiaohongshu`
+// tool calls downloadItem without that route, so a note payload must not be able
+// to point it at an internal URL.
+const MEDIA_HOSTS = /(^|\.)(rednotecdn\.com|xhscdn\.com|xiaohongshu\.com)$/i
+
+function isMediaUrl(value) {
+  try {
+    const url = new URL(value)
+    return (url.protocol === 'http:' || url.protocol === 'https:') && MEDIA_HOSTS.test(url.hostname)
+  } catch {
+    return false
+  }
+}
+
 export class NoteError extends Error {}
 
 async function get(url, { tries = 3, timeout = 30_000 } = {}) {
@@ -144,7 +158,10 @@ export async function fetchNote(input) {
   const note = state?.noteData?.data?.noteData
   if (!note) throw new NoteError('链接指向的笔记不存在、已删除，或缺少分享链接里的 xsec_token')
 
-  const noteId = note.noteId || 'note'
+  // The note id becomes a directory name and the client's item-route key;
+  // keep remote data from escaping the download root (`../`) or the host's
+  // alphanumeric noteId check.
+  const noteId = String(note.noteId || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 64) || 'note'
   const items = []
   const video = note.video
   const videoStream = pickVideoStream(video)
@@ -291,23 +308,25 @@ export async function downloadItem(item, outDir, options = {}) {
     `item-${String(item.index).padStart(2, '0')}`,
   )
   if (item.kind === 'video') {
+    if (!isMediaUrl(item.videoUrl)) throw new NoteError('视频地址不在允许的域名内')
     const file = join(outDir, `${name}.mp4`)
     await downloadTo(item.videoUrl, file)
     return { index: item.index, kind: 'video', files: [file], imported: false, error: '' }
   }
 
   const urls = [item.originalUrl, item.imageUrl, ...(Array.isArray(item.imageFallbacks) ? item.imageFallbacks : [])]
-    .filter((url) => typeof url === 'string' && url !== '')
+    .filter((url) => typeof url === 'string' && url !== '' && isMediaUrl(url))
   if (urls.length === 0) throw new NoteError('图片没有可用的下载地址')
   const imageExt = extensionOf(urls[0], 'jpg').replace('jpeg', 'jpg')
   const imageFile = join(outDir, `${name}.${imageExt}`)
   const image = await downloadImage(urls, imageFile)
-  if (item.kind !== 'live' || !item.videoUrl) {
+  const liveVideoUrl = item.kind === 'live' && isMediaUrl(item.videoUrl) ? item.videoUrl : ''
+  if (item.kind !== 'live' || !liveVideoUrl) {
     return { index: item.index, kind: 'image', files: [imageFile], bytes: image.bytes, source: image.url, imported: false, error: '' }
   }
 
   const videoFile = join(outDir, `${name}.source.mp4`)
-  await downloadTo(item.videoUrl, videoFile)
+  await downloadTo(liveVideoUrl, videoFile)
   let pair = null
   let pairError = ''
   try {

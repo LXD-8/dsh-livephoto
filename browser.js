@@ -187,11 +187,20 @@ export class BrowserSession {
       throw new Error('浏览器没有打开调试端口；可能存在旧的浏览器实例占用登录目录。')
     }
 
-    const target = await waitForPage(port)
-    const cdp = await Cdp.connect(target.webSocketDebuggerUrl)
-    const session = new BrowserSession(child, port, cdp, headless ? 'headless' : 'headed')
-    await session.prepare()
-    return session
+    let cdp
+    try {
+      const target = await waitForPage(port)
+      cdp = await Cdp.connect(target.webSocketDebuggerUrl)
+      const session = new BrowserSession(child, port, cdp, headless ? 'headless' : 'headed')
+      await session.prepare()
+      return session
+    } catch (error) {
+      // A browser that started but never became usable still holds the profile
+      // lock, so every later launch would fail with "profile in use".
+      try { cdp?.close() } catch {}
+      try { child.kill('SIGKILL') } catch {}
+      throw error
+    }
   }
 
   static async attach() {
