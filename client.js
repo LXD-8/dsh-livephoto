@@ -17,6 +17,15 @@ window.__ModuleLoader__.load({
     const ITEM_PATH = '/xhs/api/item'
     const STATUS_PATH = '/xhs/api/status'
     const REVEAL_PATH = '/xhs/api/reveal'
+    const PROFILE_STATUS_PATH = '/xhs/api/profile/status'
+    const PROFILE_LOGIN_PATH = '/xhs/api/profile/login'
+    const PROFILE_LOGIN_STATUS_PATH = '/xhs/api/profile/login/status'
+    const PROFILE_LOGOUT_PATH = '/xhs/api/profile/logout'
+    const PROFILE_LIST_PATH = '/xhs/api/profile/list'
+    const PROFILE_DOWNLOAD_PATH = '/xhs/api/profile/download'
+    const PROFILE_JOB_PATH = '/xhs/api/profile/job'
+    const PROFILE_CANCEL_PATH = '/xhs/api/profile/cancel'
+    const PROFILE_REVEAL_PATH = '/xhs/api/profile/reveal'
     const MEDIA_PATH = '/xhs/api/media?url='
 
     const zh = {
@@ -33,6 +42,58 @@ window.__ModuleLoader__.load({
         downloading: '下载中…',
         clear: '清空',
         hint: '实况图会合成为 JPEG + MOV 一对并自动导入「照片」，iCloud 随后同步到 iPhone。',
+      },
+      tabs: { note: '单篇下载', batch: '批量下载' },
+      batch: {
+        subtitle: '扫码登录后，批量保存指定主页的图片和视频',
+        loginTitle: '登录自己的账号',
+        checking: '检查登录状态…',
+        loggedIn: '已登录：{name}',
+        loggedInNoName: '已登录',
+        notLoggedIn: '未登录。扫码一次，之后会记住。',
+        login: '扫码登录',
+        loggingIn: '打开登录窗口…',
+        scanHint: '用小红书 App 扫码；二维码过期会自动刷新。',
+        logout: '退出登录',
+        formTitle: '批量下载指定账号',
+        inputLabel: '目标主页',
+        placeholder: '粘贴主页分享链接、主页网址或用户 ID',
+        limit: '最近篇数（0=全部）',
+        since: '起始日期（可选）',
+        interval: '间隔（秒/文件）',
+        media: '下载内容',
+        live: '实况图',
+        read: '读取主页',
+        reading: '读取中…',
+        download: '开始批量下载',
+        starting: '启动中…',
+        total: '共 {count} 篇',
+        preview: '预览',
+        progress: '下载进度',
+        files: '{count} 个文件',
+        filesLabel: '文件',
+        images: '图片 {count}',
+        videos: '视频/实况 {count}',
+        failed: '失败 {count}',
+        current: '当前',
+        cancel: '停止',
+        reveal: '在 Finder 中显示',
+        done: '已完成',
+        canceled: '已停止',
+        running: '下载中',
+        listing: '读取主页…',
+        empty: '还没有读取主页',
+        needLogin: '请先登录账号',
+        mediaAll: '全部',
+        mediaImages: '只图片',
+        mediaVideos: '只视频',
+        liveBoth: '照片+短视频',
+        liveImage: '只照片',
+        liveVideo: '只短视频',
+        imagesLabel: '图片',
+        videosLabel: '视频/实况',
+        failedLabel: '失败',
+        statusFailed: '失败',
       },
       note: { items: '{count} 项', live: '{count} 张实况', author: '@{name}', noTitle: '无标题笔记', expand: '展开全文', collapse: '收起' },
       badge: { live: '实况', image: '图片', video: '视频' },
@@ -66,6 +127,58 @@ window.__ModuleLoader__.load({
         downloading: 'Downloading…',
         clear: 'Clear',
         hint: 'Live Photo images become a JPEG + MOV pair, added to Photos automatically so iCloud syncs them to the iPhone.',
+      },
+      tabs: { note: 'Single note', batch: 'Batch' },
+      batch: {
+        subtitle: 'Sign in once, then batch save an account’s images and videos',
+        loginTitle: 'Sign in to Xiaohongshu',
+        checking: 'Checking sign-in…',
+        loggedIn: 'Signed in: {name}',
+        loggedInNoName: 'Signed in',
+        notLoggedIn: 'Not signed in. Scan once and it is remembered.',
+        login: 'Scan QR to sign in',
+        loggingIn: 'Opening window…',
+        scanHint: 'Scan with the Xiaohongshu app; the QR refreshes automatically.',
+        logout: 'Sign out',
+        formTitle: 'Batch download an account',
+        inputLabel: 'Target profile',
+        placeholder: 'Paste a profile share link, URL, or user id',
+        limit: 'Recent notes (0 = all)',
+        since: 'Since date (optional)',
+        interval: 'Delay (seconds/file)',
+        media: 'What to save',
+        live: 'Live Photos',
+        read: 'Read profile',
+        reading: 'Reading…',
+        download: 'Start batch download',
+        starting: 'Starting…',
+        total: '{count} notes',
+        preview: 'Preview',
+        progress: 'Progress',
+        files: '{count} files',
+        filesLabel: 'Files',
+        images: 'Images {count}',
+        videos: 'Videos/Live clips {count}',
+        failed: 'Failed {count}',
+        current: 'Current',
+        cancel: 'Stop',
+        reveal: 'Show in Finder',
+        done: 'Finished',
+        canceled: 'Stopped',
+        running: 'Downloading',
+        listing: 'Reading profile…',
+        empty: 'No profile read yet',
+        needLogin: 'Sign in first',
+        mediaAll: 'All',
+        mediaImages: 'Images only',
+        mediaVideos: 'Videos only',
+        liveBoth: 'Still + clip',
+        liveImage: 'Still only',
+        liveVideo: 'Clip only',
+        imagesLabel: 'Images',
+        videosLabel: 'Videos/Live',
+        failedLabel: 'Failed',
+        statusFailed: 'Failed',
       },
       note: { items: '{count} items', live: '{count} Live', author: '@{name}', noTitle: 'Untitled note', expand: 'Show more', collapse: 'Show less' },
       badge: { live: 'Live', image: 'Image', video: 'Video' },
@@ -153,7 +266,30 @@ window.__ModuleLoader__.load({
 .xhs-lightbox{position:fixed;inset:0;z-index:80;background:color-mix(in srgb,#000 72%,transparent);display:flex;align-items:center;justify-content:center;padding:32px}
 .xhs-lightbox img{max-width:92vw;max-height:88vh;border-radius:var(--dsw-radius-md);box-shadow:0 18px 60px rgba(0,0,0,.45)}
 .xhs-lightbox button{position:absolute;right:22px;top:18px;height:30px;padding:0 12px;border-radius:var(--dsw-radius-md);border:.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:12px;cursor:pointer}
-@media (max-width:620px){.xhs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.xhs-head{flex-direction:column}.xhs-content{padding:20px 16px 40px}}
+.xhs-tabs{display:flex;gap:2px;margin-bottom:14px;border-bottom:.5px solid var(--dsw-alias-border-l1)}
+.xhs-tab{position:relative;height:34px;padding:0 14px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:13px;cursor:pointer;border-radius:var(--dsw-radius-sm) var(--dsw-radius-sm) 0 0}
+.xhs-tab:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.xhs-tab[data-active='true']{color:var(--dsw-alias-label-primary);font-weight:500}
+.xhs-tab[data-active='true']::after{content:'';position:absolute;left:10px;right:10px;bottom:-.5px;height:2px;border-radius:2px;background:var(--dsw-alias-state-business-primary)}
+.xhs-login{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.xhs-login-main{flex:1;min-width:220px}
+.xhs-login-title{margin:0;font-size:14px;line-height:22px;font-weight:600}
+.xhs-login-text{margin:6px 0 0;font-size:12px;line-height:19px;color:var(--dsw-alias-label-secondary)}
+.xhs-qr{width:176px;height:176px;image-rendering:pixelated;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:#fff;padding:6px;box-sizing:border-box}
+.xhs-batch-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.xhs-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.xhs-field>label{font-size:11px;line-height:17px;color:var(--dsw-alias-label-secondary)}
+.xhs-select{box-sizing:border-box;width:100%;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;padding:9px 10px;outline:none}
+.xhs-select:focus{border-color:var(--dsw-alias-state-business-primary)}
+.xhs-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.xhs-stat{border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);padding:8px 10px;background:var(--dsw-alias-bg-layer-2);min-width:0}
+.xhs-stat b{display:block;font-size:16px;line-height:22px;font-weight:600;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}
+.xhs-stat span{display:block;margin-top:1px;font-size:10px;line-height:15px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xhs-list{margin-top:12px;border-top:.5px solid var(--dsw-alias-border-l1)}
+.xhs-list-item{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:.5px solid var(--dsw-alias-border-l1);font-size:12px;line-height:18px;min-width:0}
+.xhs-list-date{flex:none;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+.xhs-list-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary)}
+@media (max-width:620px){.xhs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.xhs-head{flex-direction:column}.xhs-content{padding:20px 16px 40px}.xhs-batch-grid{grid-template-columns:1fr}.xhs-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `
 
     function flatten(source, prefix = '') {
@@ -198,6 +334,21 @@ window.__ModuleLoader__.load({
       const [running, setRunning] = React.useState(false)
       const [preview, setPreview] = React.useState('')
       const [finished, setFinished] = React.useState(false)
+      const [mode, setMode] = React.useState('note')
+      const [profileInput, setProfileInput] = React.useState('')
+      const [login, setLogin] = React.useState(null)
+      const [loginBusy, setLoginBusy] = React.useState('')
+      const [qr, setQr] = React.useState('')
+      const [qrOpen, setQrOpen] = React.useState(false)
+      const [batchBusy, setBatchBusy] = React.useState('')
+      const [batchError, setBatchError] = React.useState('')
+      const [listed, setListed] = React.useState(null)
+      const [job, setJob] = React.useState(null)
+      const [batchLimit, setBatchLimit] = React.useState('0')
+      const [batchSince, setBatchSince] = React.useState('')
+      const [batchInterval, setBatchInterval] = React.useState('5')
+      const [batchMedia, setBatchMedia] = React.useState('all')
+      const [batchLive, setBatchLive] = React.useState('both')
 
       React.useEffect(() => {
         requestJson(STATUS_PATH).then(setStatus).catch(() => setStatus(null))
@@ -211,6 +362,81 @@ window.__ModuleLoader__.load({
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
       }, [preview])
+
+      React.useEffect(() => {
+        const refresh = () => {
+          requestJson(PROFILE_STATUS_PATH).then(setLogin).catch(() => {})
+        }
+        refresh()
+        const onVisible = () => {
+          if (document.visibilityState === 'visible') refresh()
+        }
+        window.addEventListener('focus', refresh)
+        document.addEventListener('visibilitychange', onVisible)
+        return () => {
+          window.removeEventListener('focus', refresh)
+          document.removeEventListener('visibilitychange', onVisible)
+        }
+      }, [])
+
+      React.useEffect(() => {
+        if (!qrOpen) return undefined
+        let stopped = false
+        let inFlight = false
+        const tick = async () => {
+          if (inFlight) return
+          inFlight = true
+          try {
+            const data = await requestJson(PROFILE_LOGIN_STATUS_PATH, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: '{}',
+            })
+            if (stopped) return
+            if (data.qrDataUrl) setQr(data.qrDataUrl)
+            if (data.loggedIn) {
+              const status = await requestJson(PROFILE_STATUS_PATH).catch(() => ({ loggedIn: true, nickname: data.nickname || '' }))
+              setLogin(status)
+              setQrOpen(false)
+              setQr('')
+            } else if (data.pending === false) {
+              setQrOpen(false)
+            }
+          } catch {}
+          finally { inFlight = false }
+        }
+        const timer = setInterval(tick, 2500)
+        tick()
+        return () => { stopped = true; clearInterval(timer) }
+      }, [qrOpen])
+
+      React.useEffect(() => {
+        // Recover a batch that was already running before a page reload or a
+        // panel reopen, so its progress and Stop button come back.
+        requestJson(PROFILE_JOB_PATH)
+          .then((data) => {
+            if (data && data.status === 'running') setJob((prev) => prev || data)
+          })
+          .catch(() => {})
+      }, [])
+
+      React.useEffect(() => {
+        const id = job && job.jobId
+        if (!id || job.status !== 'running') return undefined
+        let stopped = false
+        let inFlight = false
+        const tick = async () => {
+          if (inFlight) return
+          inFlight = true
+          try {
+            const data = await requestJson(`${PROFILE_JOB_PATH}?id=${encodeURIComponent(id)}`)
+            if (!stopped) setJob(data)
+          } catch {}
+          finally { inFlight = false }
+        }
+        const timer = setInterval(tick, 2000)
+        return () => { stopped = true; clearInterval(timer) }
+      }, [job && job.jobId, job && job.status])
 
       const items = note && Array.isArray(note.items) ? note.items : []
       const done = Object.values(states).filter((value) => value === 'done' || value === 'failed').length
@@ -286,18 +512,308 @@ window.__ModuleLoader__.load({
         }
       }, [note])
 
+      const startAccountLogin = React.useCallback(async () => {
+        if (loginBusy !== '') return
+        setBatchError('')
+        setLoginBusy('start')
+        try {
+          const data = await requestJson(PROFILE_LOGIN_PATH, { method: 'POST' })
+          setLogin({ loggedIn: data.loggedIn === true, nickname: data.nickname || '' })
+          if (!data.loggedIn) {
+            setQr(data.qrDataUrl || '')
+            setQrOpen(true)
+          }
+        } catch (err) {
+          setBatchError(err && err.message ? err.message : String(err))
+        } finally {
+          setLoginBusy('')
+        }
+      }, [loginBusy])
+
+      const logoutAccount = React.useCallback(async () => {
+        setBatchError('')
+        try {
+          await requestJson(PROFILE_LOGOUT_PATH, { method: 'POST' })
+          setLogin({ loggedIn: false })
+          setQr('')
+          setQrOpen(false)
+          setListed(null)
+          setJob(null)
+        } catch (err) {
+          setBatchError(err && err.message ? err.message : String(err))
+        }
+      }, [])
+
+      const readProfile = React.useCallback(async () => {
+        const link = profileInput.trim()
+        if (link === '' || batchBusy !== '' || (job && job.status === 'running')) return
+        if (!login || login.loggedIn !== true) {
+          setBatchError(t('batch.needLogin'))
+          return
+        }
+        setBatchError('')
+        setListed(null)
+        setBatchBusy('list')
+        try {
+          const data = await requestJson(PROFILE_LIST_PATH, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ input: link, limit: Number(batchLimit) || 0, since: batchSince }),
+          })
+          setListed(data)
+        } catch (err) {
+          setBatchError(err && err.message ? err.message : String(err))
+        } finally {
+          setBatchBusy('')
+        }
+      }, [profileInput, batchBusy, batchLimit, batchSince, login, job, t])
+
+      const startBatch = React.useCallback(async () => {
+        const link = profileInput.trim()
+        if (link === '' || batchBusy !== '' || (job && job.status === 'running')) return
+        if (!login || login.loggedIn !== true) {
+          setBatchError(t('batch.needLogin'))
+          return
+        }
+        setBatchError('')
+        setBatchBusy('download')
+        try {
+          const data = await requestJson(PROFILE_DOWNLOAD_PATH, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              input: link,
+              limit: Number(batchLimit) || 0,
+              since: batchSince,
+              intervalSeconds: Number(batchInterval) || 5,
+              media: batchMedia,
+              live: batchLive,
+            }),
+          })
+          setJob(data)
+        } catch (err) {
+          setBatchError(err && err.message ? err.message : String(err))
+        } finally {
+          setBatchBusy('')
+        }
+      }, [profileInput, batchBusy, login, job, batchLimit, batchSince, batchInterval, batchMedia, batchLive, t])
+
+      const cancelBatch = React.useCallback(async () => {
+        if (!job || !job.jobId) return
+        try {
+          const data = await requestJson(PROFILE_CANCEL_PATH, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ jobId: job.jobId }),
+          })
+          setJob((prev) => (prev ? { ...prev, message: data.message || t('batch.canceled') } : prev))
+        } catch (err) {
+          setBatchError(err && err.message ? err.message : String(err))
+        }
+      }, [job, t])
+
+      const revealBatch = React.useCallback(async () => {
+        if (!job || !job.outputDir) return
+        try {
+          await requestJson(PROFILE_REVEAL_PATH, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ outputDir: job.outputDir }),
+          })
+        } catch (err) {
+          setBatchError(err && err.message ? err.message : String(err))
+        }
+      }, [job])
+
       const resultList = Object.keys(results).map((key) => results[key]).sort((a, b) => a.index - b.index)
-      const savedCount = resultList.length
+      const savedCount = resultList.filter((entry) => entry && !entry.error).length
       const importedCount = resultList.filter((entry) => entry && entry.imported).length
       const failedCount = resultList.filter((entry) => entry && entry.error).length
 
       const header = h('div', { className: 'xhs-head' },
         h('div', null,
           h('h1', null, t('title')),
-          h('p', { className: 'xhs-sub' }, t('subtitle'))),
+          h('p', { className: 'xhs-sub' }, mode === 'batch' ? t('batch.subtitle') : t('subtitle'))),
         h('span', { className: 'xhs-chip' },
           h('span', { className: 'xhs-dot', 'data-ok': status && status.helperBuilt ? 'true' : 'false' }),
           status === null ? t('status.loading') : status.helperBuilt ? t('status.ready') : t('status.building')))
+
+      const tabs = h('div', { className: 'xhs-tabs' },
+        h('button', {
+          type: 'button',
+          className: 'xhs-tab',
+          'data-active': mode === 'note' ? 'true' : 'false',
+          onClick: () => setMode('note'),
+        }, t('tabs.note')),
+        h('button', {
+          type: 'button',
+          className: 'xhs-tab',
+          'data-active': mode === 'batch' ? 'true' : 'false',
+          onClick: () => setMode('batch'),
+        }, t('tabs.batch')))
+
+      const loginText = login === null
+        ? t('batch.checking')
+        : login.loggedIn
+          ? (login.nickname ? t('batch.loggedIn', { name: login.nickname }) : t('batch.loggedInNoName'))
+          : t('batch.notLoggedIn')
+
+      const loginCard = h('div', { className: 'xhs-card' },
+        h('div', { className: 'xhs-head', style: { marginBottom: 0 } },
+          h('div', null,
+            h('h2', { className: 'xhs-login-title' }, t('batch.loginTitle')),
+            h('p', { className: 'xhs-login-text' }, loginText)),
+          login && login.loggedIn
+            ? h('button', { type: 'button', className: 'xhs-textbtn', onClick: logoutAccount }, t('batch.logout'))
+            : h('button', {
+              type: 'button',
+              className: 'xhs-primary',
+              disabled: loginBusy !== '' || qrOpen,
+              onClick: startAccountLogin,
+            }, loginBusy === 'start' ? t('batch.loggingIn') : t('batch.login'))),
+        qrOpen
+          ? h('div', { className: 'xhs-login', style: { marginTop: 14 } },
+            qr === ''
+              ? h('div', { className: 'xhs-qr' })
+              : h('img', { className: 'xhs-qr', src: qr, alt: 'QR' }),
+            h('div', { className: 'xhs-login-main' },
+              h('p', { className: 'xhs-login-text' }, t('batch.scanHint'))))
+          : null)
+
+      const field = (label, control) => h('div', { className: 'xhs-field' },
+        h('label', null, label),
+        control)
+
+      const batchForm = h('div', { className: 'xhs-card' },
+        h('h2', { className: 'xhs-login-title', style: { margin: '0 0 10px' } }, t('batch.formTitle')),
+        h('label', { className: 'xhs-label', htmlFor: 'xhs-profile' }, t('batch.inputLabel')),
+        h('div', { className: 'xhs-inputrow' },
+          h('input', {
+            id: 'xhs-profile',
+            className: 'xhs-input',
+            value: profileInput,
+            placeholder: t('batch.placeholder'),
+            spellCheck: false,
+            onChange: (event) => { setProfileInput(event.target.value); setListed(null) },
+            onKeyDown: (event) => {
+              if (event.key === 'Enter') readProfile()
+            },
+          })),
+        h('div', { className: 'xhs-batch-grid' },
+          field(t('batch.limit'), h('input', {
+            className: 'xhs-input', type: 'number', min: 0, step: 1,
+            style: { width: '100%' }, value: batchLimit,
+            onChange: (event) => setBatchLimit(event.target.value),
+          })),
+          field(t('batch.since'), h('input', {
+            className: 'xhs-input', type: 'date',
+            style: { width: '100%' }, value: batchSince,
+            onChange: (event) => setBatchSince(event.target.value),
+          })),
+          field(t('batch.interval'), h('input', {
+            className: 'xhs-input', type: 'number', min: 1, max: 120, step: 1,
+            style: { width: '100%' }, value: batchInterval,
+            onChange: (event) => setBatchInterval(event.target.value),
+          })),
+          field(t('batch.media'), h('select', {
+            className: 'xhs-select', value: batchMedia,
+            onChange: (event) => setBatchMedia(event.target.value),
+          },
+            h('option', { value: 'all' }, t('batch.mediaAll')),
+            h('option', { value: 'images' }, t('batch.mediaImages')),
+            h('option', { value: 'videos' }, t('batch.mediaVideos')))),
+          field(t('batch.live'), h('select', {
+            className: 'xhs-select', value: batchLive,
+            onChange: (event) => setBatchLive(event.target.value),
+          },
+            h('option', { value: 'both' }, t('batch.liveBoth')),
+            h('option', { value: 'image' }, t('batch.liveImage')),
+            h('option', { value: 'video' }, t('batch.liveVideo')))),
+        ),
+        h('div', { className: 'xhs-actions' },
+          h('button', {
+            type: 'button',
+            className: 'xhs-primary',
+            disabled: profileInput.trim() === '' || batchBusy !== '' || !login || login.loggedIn !== true || (job && job.status === 'running'),
+            onClick: readProfile,
+          }, batchBusy === 'list' ? t('batch.reading') : t('batch.read')),
+          h('button', {
+            type: 'button',
+            className: 'xhs-secondary',
+            disabled: profileInput.trim() === '' || batchBusy !== '' || !login || login.loggedIn !== true || (job && job.status === 'running'),
+            onClick: startBatch,
+          }, batchBusy === 'download' ? t('batch.starting') : t('batch.download'))))
+
+      const listCard = listed
+        ? h('div', { className: 'xhs-card' },
+          h('div', { className: 'xhs-note' },
+            h('div', { className: 'xhs-avatar' }, (listed.nickname || '小').slice(0, 1)),
+            h('div', { className: 'xhs-note-main' },
+              h('h2', { className: 'xhs-note-title' }, listed.nickname || listed.userId),
+              h('div', { className: 'xhs-meta' },
+                h('span', { className: 'xhs-tag' }, t('batch.total', { count: listed.total }))))),
+          Array.isArray(listed.notes) && listed.notes.length > 0
+            ? h('div', { className: 'xhs-list' },
+              listed.notes.slice(0, 8).map((entry) => h('div', { key: entry.id, className: 'xhs-list-item' },
+                h('span', { className: 'xhs-list-date' }, entry.date),
+                h('span', { className: 'xhs-list-title' }, entry.title || entry.id))))
+            : null)
+        : null
+
+      const jobTotal = job ? Number(job.notesTotal) || 0 : 0
+      const jobDone = job ? Number(job.notesDone) || 0 : 0
+      const jobPercent = jobTotal === 0 ? 0 : Math.min(100, Math.round((jobDone / jobTotal) * 100))
+      const jobStatusText = !job
+        ? ''
+        : job.status === 'running'
+          ? (job.phase === 'listing' ? t('batch.listing') : t('batch.running'))
+          : job.status === 'done' ? t('batch.done')
+            : job.status === 'canceled' ? t('batch.canceled')
+              : job.status === 'failed' ? t('batch.statusFailed') : job.status
+
+      const stat = (value, label) => h('div', { className: 'xhs-stat' },
+        h('b', null, String(Number(value) || 0)),
+        h('span', null, label))
+
+      const jobCard = job
+        ? h('div', { className: 'xhs-card' },
+          h('div', { className: 'xhs-head', style: { marginBottom: 0 } },
+            h('div', null,
+              h('h2', { className: 'xhs-login-title' }, t('batch.progress')),
+              h('p', { className: 'xhs-login-text' }, job.message || jobStatusText)),
+            h('span', { className: 'xhs-tag' }, jobStatusText)),
+          h('div', { className: 'xhs-progress' },
+            h('div', { className: 'xhs-bar' },
+              h('span', { style: { width: `${jobPercent}%` } })),
+            h('span', { className: 'xhs-progress-text' }, `${jobDone}/${jobTotal}`)),
+          h('div', { className: 'xhs-stats' },
+            stat(job.files, t('batch.filesLabel')),
+            stat(job.images, t('batch.imagesLabel')),
+            stat(job.videos, t('batch.videosLabel')),
+            stat(job.failed, t('batch.failedLabel'))),
+          job.current
+            ? h('p', { className: 'xhs-hint' }, `${t('batch.current')}: ${job.current}`)
+            : null,
+          job.outputDir
+            ? h('div', { className: 'xhs-pathrow' },
+              h('span', null, t('result.folder')),
+              h('code', { title: job.outputDir }, job.outputDir),
+              h('button', { type: 'button', className: 'xhs-textbtn', onClick: revealBatch }, t('batch.reveal')))
+            : null,
+          job.status === 'running'
+            ? h('div', { className: 'xhs-actions' },
+              h('button', { type: 'button', className: 'xhs-secondary', onClick: cancelBatch }, t('batch.cancel')))
+            : null,
+          Array.isArray(job.errors) && job.errors.length > 0
+            ? h('p', { className: 'xhs-error' }, job.errors.join('\n'))
+            : null)
+        : null
+
+      const batchErrorBlock = batchError === ''
+        ? null
+        : h('p', { className: 'xhs-error' }, `${t('error.prefix')}: ${batchError}`)
+
+      const batchView = h(React.Fragment, null, loginCard, batchForm, listCard, jobCard, batchErrorBlock)
 
       const formCard = h('div', { className: 'xhs-card' },
         h('label', { className: 'xhs-label', htmlFor: 'xhs-link' }, t('form.label')),
@@ -425,7 +941,10 @@ window.__ModuleLoader__.load({
       return h('section', { className: 'xhs-page' },
         h('style', null, CSS),
         h('div', { className: 'xhs-scroll' },
-          h('div', { className: 'xhs-content' }, header, formCard, noteCard)),
+          h('div', { className: 'xhs-content' }, header, tabs,
+            mode === 'note'
+              ? h(React.Fragment, null, formCard, noteCard)
+              : batchView)),
         lightbox)
     }
 

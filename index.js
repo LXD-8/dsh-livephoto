@@ -23,6 +23,10 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { downloadItem, downloadNote, fetchNote } from './xhs.js'
+import {
+  cancelJob, checkLogin, formatLocalDate, getJob, jobSummary, listProfileNotes, logout,
+  normalizeIntervalSeconds, sessionStatus, startBatchDownload, startLogin, waitForLogin,
+} from './profile.js'
 
 export const name = 'dsh-livephoto'
 export const inject = ['tools', 'workingDirectory', 'webServer']
@@ -167,10 +171,17 @@ async function silentVideo(videoPath, log) {
   return target
 }
 
+function expandHome(value) {
+  if (value === '~') return homedir()
+  if (value.startsWith('~/')) return join(homedir(), value.slice(2))
+  return value
+}
+
 function resolveInput(value, cwd) {
   const trimmed = typeof value === 'string' ? value.trim() : ''
   if (trimmed === '') return ''
-  return isAbsolute(trimmed) ? trimmed : resolve(cwd, trimmed)
+  const expanded = expandHome(trimmed)
+  return isAbsolute(expanded) ? expanded : resolve(cwd, expanded)
 }
 
 function statusReport() {
@@ -244,6 +255,14 @@ async function buildLivePair(photo, video, outputDir, baseName, importToPhotos) 
 
 function defaultDownloadRoot() {
   return join(homedir(), 'Downloads', '小红书')
+}
+
+/** Resolve a custom batch output directory from a Web request. */
+function resolveRequestDir(value) {
+  const text = typeof value === 'string' ? value.trim() : ''
+  if (text === '') return ''
+  const expanded = expandHome(text)
+  return isAbsolute(expanded) ? expanded : resolve(process.cwd(), expanded)
 }
 
 export function apply(ctx, config = {}) {
@@ -489,6 +508,373 @@ export function apply(ctx, config = {}) {
     },
   })
 
+
+  ctx.tools.register({
+    name: 'xiaohongshu_profile',
+    description: [
+      'Log in to your own Xiaohongshu account once by QR scan, then batch download every image and video from another account\'s notes with a per-file delay.',
+      'Flow: action=login opens a browser window and returns a QR screenshot; action=login_status waits for the scan; action=list previews notes; action=download starts a background job and returns a job id; action=status polls it.',
+      'Login is stored only in a dedicated local browser profile. Videos, note-level MP4s and Live Photo clips are included by default; interval_seconds sets the delay between files.',
+    ].join(' '),
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['action'],
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['login', 'login_status', 'logout', 'list', 'download', 'status', 'cancel'],
+          description: 'login (open QR window) | login_status (wait for scan) | logout | list | download | status | cancel',
+        },
+        input: {
+          type: 'string',
+          description: 'Profile share link, profile URL, or 24-character user id. Required for list and download.',
+        },
+        limit: {
+          type: 'integer',
+          description: 'Maximum notes, newest first; 0 means all. Defaults to 50 for list and all for download.',
+        },
+        since: {
+          type: 'string',
+          description: 'Only notes on or after this local date, YYYY-MM-DD.',
+        },
+        interval_seconds: {
+          type: 'number',
+          description: 'Delay between downloaded files, 1-120 seconds; defaults to 5.',
+        },
+        media: {
+          type: 'string',
+          enum: ['all', 'images', 'videos'],
+          description: 'What to save; defaults to all.',
+        },
+        live: {
+          type: 'string',
+          enum: ['both', 'image', 'video'],
+          description: 'For Live Photo images: both still + clip (default), still only, or clip only.',
+        },
+        output_dir: {
+          type: 'string',
+          description: 'Destination directory; defaults to ~/Downloads/小红书/<nickname>_<id suffix>/ with flat filenames.',
+        },
+        job_id: {
+          type: 'string',
+          description: 'Job id for status or cancel; defaults to the latest job.',
+        },
+        wait_seconds: {
+          type: 'integer',
+          description: 'How long login_status waits for the scan, 5-600 seconds; defaults to 180.',
+        },
+      },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['message'],
+        properties: {
+          message: { type: 'string' },
+          status: { type: 'string' },
+          loggedIn: { type: 'boolean' },
+          pending: { type: 'boolean' },
+          canceled: { type: 'boolean' },
+          nickname: { type: 'string' },
+          userId: { type: 'string' },
+          total: { type: 'integer' },
+          qrImage: { type: 'string' },
+          jobId: { type: 'string' },
+          phase: { type: 'string' },
+          intervalSeconds: { type: 'number' },
+          notesTotal: { type: 'integer' },
+          notesDone: { type: 'integer' },
+          files: { type: 'integer' },
+          images: { type: 'integer' },
+          videos: { type: 'integer' },
+          skipped: { type: 'integer' },
+          failed: { type: 'integer' },
+          outputDir: { type: 'string' },
+          current: { type: 'string' },
+          errors: { type: 'array', items: { type: 'string' } },
+          notes: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                id: { type: 'string' },
+                title: { type: 'string' },
+                date: { type: 'string' },
+                type: { type: 'string' },
+                url: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+      render: (_args, value) => [{ type: 'text', text: value.message }],
+    },
+    presentCall: (args) => ({
+      card: 'generic',
+      title: args.action === 'login' ? 'Xiaohongshu login' : 'Xiaohongshu batch download',
+      kind: 'other',
+      rawInput: { action: args.action, input: args.input, limit: args.limit },
+    }),
+    async execute(args, exec) {
+      if (args.action === 'login') {
+        const result = await startLogin()
+        return {
+          ...result,
+          status: result.loggedIn ? 'logged_in' : 'pending',
+          message: result.loggedIn
+            ? result.message
+            : `${result.message} 二维码截图：${result.qrImage}`,
+        }
+      }
+
+      if (args.action === 'login_status') {
+        const result = await waitForLogin(args.wait_seconds ?? 180)
+        return {
+          ...result,
+          status: result.loggedIn ? 'logged_in' : 'pending',
+          loggedIn: result.loggedIn === true,
+        }
+      }
+
+      if (args.action === 'logout') {
+        const result = await logout()
+        return { ...result, status: 'logged_out', loggedIn: false }
+      }
+
+      if (args.action === 'status') {
+        return jobSummary(getJob(args.job_id))
+      }
+
+      if (args.action === 'cancel') {
+        const result = cancelJob(args.job_id)
+        return { ...result, status: result.canceled ? 'canceling' : 'idle' }
+      }
+
+      const input = String(args.input || '').trim()
+      if (input === '') throw new Error('list 和 download 需要 input（主页链接或用户 ID）')
+
+      if (args.action === 'list') {
+        const listed = await listProfileNotes(input, {
+          limit: Number.isFinite(args.limit) ? args.limit : 50,
+          since: typeof args.since === 'string' ? args.since : '',
+        })
+        const notes = listed.notes.slice(0, 50).map((note) => ({
+          id: note.note_id,
+          title: note.display_title || note.title || '',
+          date: formatLocalDate(note.time),
+          type: note.type || 'normal',
+          url: `https://www.xiaohongshu.com/explore/${note.note_id}`,
+        }))
+        return {
+          status: 'listed',
+          loggedIn: true,
+          userId: listed.userId,
+          nickname: listed.nickname,
+          total: listed.total,
+          notes,
+          message: [
+            `「${listed.nickname || listed.userId}」共读取 ${listed.total} 篇笔记${listed.total > notes.length ? `，这里显示前 ${notes.length} 篇` : ''}。`,
+            ...notes.slice(0, 8).map((note) => `- ${note.date} ${note.title || note.id}（${note.id}）`),
+            notes.length > 8 ? `…还有 ${notes.length - 8} 篇` : '',
+          ].filter(Boolean).join('\n'),
+        }
+      }
+
+      if (args.action === 'download') {
+        let outputDir = typeof args.output_dir === 'string' ? args.output_dir.trim() : ''
+        if (outputDir !== '' && !isAbsolute(outputDir)) {
+          const cwd = exec.agent === undefined ? process.cwd() : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+          outputDir = resolve(cwd, outputDir)
+        }
+        const intervalSeconds = normalizeIntervalSeconds(args.interval_seconds, 5)
+        const job = startBatchDownload({
+          input,
+          limit: Number.isFinite(args.limit) ? args.limit : 0,
+          since: typeof args.since === 'string' ? args.since : '',
+          intervalSeconds,
+          media: args.media,
+          live: args.live,
+          outputDir,
+        })
+        const summary = jobSummary(job)
+        return {
+          ...summary,
+          status: 'running',
+          jobId: job.id,
+          message: `已开始批量下载任务 ${job.id}：先读取主页笔记，然后按 ${intervalSeconds} 秒/文件下载。用 action=status 查看进度。`,
+        }
+      }
+
+      throw new Error(`未知 action：${args.action}`)
+    },
+  })
+
+
+  const qrDataUrl = (file) => {
+    try {
+      return `data:image/png;base64,${readFileSync(file).toString('base64')}`
+    } catch {
+      return ''
+    }
+  }
+  const profileReply = (result) => {
+    const { qrImage, ...rest } = result
+    return { ...rest, qrDataUrl: qrImage ? qrDataUrl(qrImage) : '' }
+  }
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: '/xhs/api/profile/status',
+    handler: (req, res) => {
+      if (!trusted(ctx, req)) return sendJson(res, 403, { error: 'cross-origin request rejected' })
+      sendJson(res, 200, sessionStatus())
+    },
+  }), 'dsh-livephoto: profile status route')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: '/xhs/api/profile/login',
+    handler: async (req, res) => {
+      if (!trusted(ctx, req)) return sendJson(res, 403, { error: 'cross-origin request rejected' })
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'POST only' })
+      try {
+        sendJson(res, 200, profileReply(await startLogin()))
+      } catch (error) {
+        sendJson(res, 400, { error: error instanceof Error ? error.message : String(error) })
+      }
+    },
+  }), 'dsh-livephoto: profile login route')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: '/xhs/api/profile/login/status',
+    handler: async (req, res) => {
+      if (!trusted(ctx, req)) return sendJson(res, 403, { error: 'cross-origin request rejected' })
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'POST only' })
+      try {
+        sendJson(res, 200, profileReply(await checkLogin()))
+      } catch (error) {
+        sendJson(res, 400, { error: error instanceof Error ? error.message : String(error) })
+      }
+    },
+  }), 'dsh-livephoto: profile login status route')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: '/xhs/api/profile/logout',
+    handler: async (req, res) => {
+      if (!trusted(ctx, req)) return sendJson(res, 403, { error: 'cross-origin request rejected' })
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'POST only' })
+      try {
+        sendJson(res, 200, await logout())
+      } catch (error) {
+        sendJson(res, 400, { error: error instanceof Error ? error.message : String(error) })
+      }
+    },
+  }), 'dsh-livephoto: profile logout route')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: '/xhs/api/profile/list',
+    handler: async (req, res) => {
+      if (!trusted(ctx, req)) return sendJson(res, 403, { error: 'cross-origin request rejected' })
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'POST only' })
+      try {
+        const body = await readJson(req)
+        const listed = await listProfileNotes(body.input, {
+          limit: Number(body.limit) || 0,
+          since: typeof body.since === 'string' ? body.since : '',
+        })
+        sendJson(res, 200, {
+          userId: listed.userId,
+          nickname: listed.nickname,
+          total: listed.total,
+          notes: listed.notes.slice(0, 24).map((note) => ({
+            id: note.note_id,
+            title: note.display_title || note.title || '',
+            date: formatLocalDate(note.time),
+            type: note.type || 'normal',
+          })),
+        })
+      } catch (error) {
+        sendJson(res, 400, { error: error instanceof Error ? error.message : String(error) })
+      }
+    },
+  }), 'dsh-livephoto: profile list route')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: '/xhs/api/profile/download',
+    handler: async (req, res) => {
+      if (!trusted(ctx, req)) return sendJson(res, 403, { error: 'cross-origin request rejected' })
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'POST only' })
+      try {
+        const body = await readJson(req)
+        const job = startBatchDownload({
+          input: body.input,
+          limit: Number(body.limit) || 0,
+          since: typeof body.since === 'string' ? body.since : '',
+          intervalSeconds: normalizeIntervalSeconds(body.intervalSeconds, 5),
+          media: body.media,
+          live: body.live,
+          outputDir: resolveRequestDir(body.outputDir),
+        })
+        sendJson(res, 200, jobSummary(job))
+      } catch (error) {
+        sendJson(res, 400, { error: error instanceof Error ? error.message : String(error) })
+      }
+    },
+  }), 'dsh-livephoto: profile download route')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: '/xhs/api/profile/job',
+    handler: (req, res) => {
+      if (!trusted(ctx, req)) return sendJson(res, 403, { error: 'cross-origin request rejected' })
+      let id = ''
+      try {
+        id = new URL(req.url, 'http://localhost').searchParams.get('id') || ''
+      } catch {}
+      sendJson(res, 200, jobSummary(getJob(id)))
+    },
+  }), 'dsh-livephoto: profile job route')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: '/xhs/api/profile/cancel',
+    handler: async (req, res) => {
+      if (!trusted(ctx, req)) return sendJson(res, 403, { error: 'cross-origin request rejected' })
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'POST only' })
+      try {
+        const body = await readJson(req)
+        sendJson(res, 200, cancelJob(body.jobId))
+      } catch (error) {
+        sendJson(res, 400, { error: error instanceof Error ? error.message : String(error) })
+      }
+    },
+  }), 'dsh-livephoto: profile cancel route')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: '/xhs/api/profile/reveal',
+    handler: async (req, res) => {
+      if (!trusted(ctx, req)) return sendJson(res, 403, { error: 'cross-origin request rejected' })
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'POST only' })
+      try {
+        const body = await readJson(req)
+        const dir = typeof body.outputDir === 'string' ? body.outputDir : ''
+        if (dir === '' || !existsSync(dir)) return sendJson(res, 404, { error: 'folder not found' })
+        await execFileAsync('open', [dir], { timeout: 10_000 })
+        sendJson(res, 200, { revealed: dir })
+      } catch (error) {
+        sendJson(res, 400, { error: error instanceof Error ? error.message : String(error) })
+      }
+    },
+  }), 'dsh-livephoto: profile reveal route')
+
   const mediaHosts = /(^|\.)(rednotecdn\.com|xhscdn\.com|xiaohongshu\.com)$/i
 
   ctx.effect(() => ctx.webServer.register({
@@ -569,11 +955,20 @@ export function apply(ctx, config = {}) {
       if (!mediaHosts.test(target.hostname)) return sendJson(res, 403, { error: 'host not allowed' })
       try {
         const upstream = await fetch(target, {
+          redirect: 'follow',
+          signal: AbortSignal.timeout(60_000),
           headers: {
             'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
             referer: 'https://www.xiaohongshu.com/',
           },
         })
+        // A media host must not be usable as an open proxy through a redirect.
+        let finalUrl
+        try { finalUrl = new URL(upstream.url) } catch { finalUrl = null }
+        if (!finalUrl || !mediaHosts.test(finalUrl.hostname)) {
+          try { await upstream.body?.cancel() } catch {}
+          return sendJson(res, 502, { error: 'upstream redirect not allowed' })
+        }
         if (!upstream.ok || !upstream.body) return sendJson(res, 502, { error: `upstream ${upstream.status}` })
         res.writeHead(200, {
           'content-type': upstream.headers.get('content-type') || 'image/jpeg',
@@ -583,10 +978,14 @@ export function apply(ctx, config = {}) {
         for (;;) {
           const { done, value } = await reader.read()
           if (done) break
-          res.write(Buffer.from(value))
+          if (!res.write(Buffer.from(value))) await new Promise((resolve) => res.once('drain', resolve))
         }
         res.end()
       } catch (error) {
+        if (res.headersSent) {
+          try { res.destroy() } catch {}
+          return
+        }
         sendJson(res, 502, { error: error instanceof Error ? error.message : String(error) })
       }
     },
@@ -628,7 +1027,7 @@ export function apply(ctx, config = {}) {
           },
           join(defaultDownloadRoot(), noteId),
           {
-            ...(body.name ? { name: String(body.name) } : { safeTitle }),
+            safeTitle,
             buildPair: (photo, video, dir, baseName) => buildLivePair(photo, video, dir, baseName, importFlag),
           },
         )

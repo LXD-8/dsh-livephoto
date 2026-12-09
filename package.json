@@ -1,9 +1,9 @@
 {
   "name": "dsh-livephoto",
-  "version": "1.0.2",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Download every image of a Xiaohongshu note, turning Live Photo images into real Apple Live Photo pairs that sync to the iPhone through iCloud.",
+  "description": "Download every image/video of a Xiaohongshu note, or log in once and batch download another account’s posts with a per-file delay; Live Photo images can become real Apple Live Photo pairs.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -14,6 +14,8 @@
     "index.js",
     "client.js",
     "xhs.js",
+    "browser.js",
+    "profile.js",
     "helper/main.swift",
     "cordis.patch.yml",
     "locale/*.json",
@@ -21,6 +23,9 @@
     "README.md",
     "LICENSE"
   ],
+  "engines": {
+    "dsh": ">=0.2.1"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -35,7 +40,9 @@
     "deepseek-harness",
     "xiaohongshu",
     "live-photo",
-    "downloader"
+    "downloader",
+    "batch-download",
+    "login"
   ],
   "author": {
     "name": "LI",
